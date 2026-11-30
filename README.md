@@ -32,10 +32,8 @@ Scripts for transforming RDF triples into continuous text for the CRASH hackatho
   ```bash
   uv sync
   ```
-  This installs the dependencies listed in `pyproject.toml` and `uv.lock`. If these files are not yet present, add the required dependencies first:
-  ```bash
-  uv add rdflib matplotlib seaborn python-dateutil
-  ```
+  This installs the dependencies listed in `pyproject.toml` and `uv.lock`.
+  
 * Run the transformation:
   ```bash
   uv run rdf2text.py mylius.nt mylius.txt
