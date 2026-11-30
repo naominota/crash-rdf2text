@@ -6,7 +6,7 @@ import requests
 # API configuration
 API_URL = "https://api.dhinfra.uni-graz.at/v1/embeddings" # Send the request here 
 API_KEY = os.environ["DHINFRA_API_KEY"] # My authentification key
-MODEL = "qwen3-v1-embedding-8b" # Actual model from DHInfra here
+MODEL = "qwen3-embedding-8b" # Actual model from DHInfra here
 
 # Send list of texts to DHInfra API and get embeddings (generate numerical vector for each one)
 def get_embeddings(texts):
