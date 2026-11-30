@@ -1,7 +1,7 @@
 
 # Tests to process RDF to text in preparation for CRASH hackaton in Graz 2026
 
-# Naomi Nota last edit 2026-11-19
+# Naomi Nota last edit 2026-11-30
 
 # Use of collections etmira and mylius: https://arche.acdh.oeaw.ac.at/crash/
 # Ontology structure: https://arche.acdh.oeaw.ac.at/browser/api/rootTable/en?_format=html
@@ -25,6 +25,7 @@ import time
 import tracemalloc
 import re
 import sys
+import json
 from collections import Counter, defaultdict
 from urllib.parse import unquote, urlparse
 
@@ -33,12 +34,13 @@ from rdflib import BNode, Graph, Literal, URIRef
 from rdflib.namespace import DCTERMS, RDF, RDFS, SKOS, XSD
 
 # Read command-line arguments
-if len(sys.argv) != 3:
-    print("Usage: uv run rdf2text.py input.nt output.txt")
+if len(sys.argv) != 4:
+    print("Usage: uv run rdf2text.py input.nt output.txt output.json") # Two output files: one TXT and one JSON
     sys.exit(1)
 
 input_file = sys.argv[1]
 output_file = sys.argv[2]
+json_output_file = sys.argv[3]
 
 # Start performance measurements
 start_time = time.perf_counter()
@@ -157,8 +159,6 @@ def clean_text(value):
     return str(value).strip()
 
 
-
-
 def format_friendly_date(value):
     """Format XSD dates and datetimes as YYYY-MM-DD."""
 
@@ -169,7 +169,6 @@ def format_friendly_date(value):
         return str(value)[:10]
 
     return str(value)
-
 
 
 def uri_fallback(uri):
@@ -616,18 +615,45 @@ def describe_triple(subject, predicate, obj):
     return sentence
 
 
-# Export every triple as one human-readable sentence
+# Export text grouped by subject in TXT and JSON formats
 
 assert len(g) > 0, "The RDF graph contains no triples."
 
+# Group descriptions by subject
+subject_descriptions = defaultdict(list)
+
+for subject, predicate, obj in g:
+    sentence = describe_triple(subject, predicate, obj)
+    subject_descriptions[subject].append(sentence)
+
+# Prepare one text output per subject
+text_outputs = []
+
+for subject, sentences in subject_descriptions.items():
+    subject_text = "\n".join(sentences)
+
+    text_outputs.append({
+        "type": "text",
+        "text": subject_text
+    })
+
+# Export TXT file
 with open(output_file, "w", encoding="utf-8") as outfile:
+    for item in text_outputs:
+        outfile.write(item["text"] + "\n\n")
 
-    for subject, predicate, obj in g:
-        sentence = describe_triple(subject, predicate, obj)
-        outfile.write(sentence + "\n")
+# Export JSON file
+with open(json_output_file, "w", encoding="utf-8") as jsonfile:
+    json.dump(
+        text_outputs,
+        jsonfile,
+        ensure_ascii=False,
+        indent=2
+    )
 
+print(f"Exported {len(text_outputs):,} subjects to {output_file}")
+print(f"Exported {len(text_outputs):,} subjects to {json_output_file}")
 
-print(f"Exported {len(g):,} sentences to {output_file}")
 
 # Performance results
 end_time = time.perf_counter()
