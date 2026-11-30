@@ -10,16 +10,23 @@ MODEL = "qwen3-embedding-8b" # Actual model from DHInfra here
 
 # Send list of texts to DHInfra API and get embeddings (generate numerical vector for each one)
 def get_embeddings(texts):
+    print("Sending request to DHInfra...")
+
     response = requests.post(
         API_URL,
         headers={"Authorization": f"Bearer {API_KEY}"},
-        json={"model": MODEL, "input": texts}
+        json={"model": MODEL, "input": texts},
+        timeout=60
     )
-    response.raise_for_status() # Check if it has succeeded, otherwise raise an error
-    result = response.json() # Convert the response to JSON format
+
+    print("API response status:", response.status_code) # Check the status code of the response to see if the request was successful (200 OK) or if there was an error
+
+    response.raise_for_status()
+    result = response.json()
+
+    print("API request successful!")
 
     return {item["index"]: item["embedding"] for item in result["data"]}, result["usage"]
-
 
 input_file = input("JSON file: ") # Input the file here
 
