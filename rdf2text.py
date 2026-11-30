@@ -615,6 +615,7 @@ def describe_triple(subject, predicate, obj):
     return sentence
 
 
+
 # Export text grouped by subject in TXT and JSON formats
 
 assert len(g) > 0, "The RDF graph contains no triples."
@@ -634,6 +635,8 @@ for subject, sentences in subject_descriptions.items():
 
     text_outputs.append({
         "type": "text",
+        "subject_id": str(subject),
+        "triple_count": len(sentences),
         "text": subject_text
     })
 
@@ -642,7 +645,7 @@ with open(output_file, "w", encoding="utf-8") as outfile:
     for item in text_outputs:
         outfile.write(item["text"] + "\n\n")
 
-# Export JSON file
+# Export JSON file (with additional metadata)
 with open(json_output_file, "w", encoding="utf-8") as jsonfile:
     json.dump(
         text_outputs,
@@ -660,9 +663,10 @@ end_time = time.perf_counter()
 current_memory, peak_memory = tracemalloc.get_traced_memory()
 tracemalloc.stop()
 
-execution_time = end_time - start_time
+execution_time = time.perf_counter() - start_time
 
 print("\n=== PERFORMANCE RESULTS ===")
 print(f"Execution time: {execution_time:.2f} seconds")
 print(f"Current memory usage: {current_memory:,} bytes")
 print(f"Peak memory usage: {peak_memory:,} bytes")
+
