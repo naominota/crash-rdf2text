@@ -8,6 +8,8 @@ authors = [
 ]
 requires-python = ">=3.12"
 dependencies = [
+    "matplotlib>=3.11.2",
+    "numpy>=2.5.5",
     "rdflib>=7.6.0",
     "requests>=2.34.2",
 ]
