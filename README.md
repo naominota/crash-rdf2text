@@ -48,6 +48,16 @@ Scripts for transforming RDF triples into continuous text for the CRASH hackatho
   uv run rdf2text.py etmira.nt etmira.txt etmira.json
   ```
 
+### CRASH workflow
+
+### Download per-collection n-triples files
+
+```bash
+mkdir data && cd data
+wget --no-parent -r https://arche.acdh.oeaw.ac.at/crash/
+for i in `ls *zst` ; do zst -d $i && rm $i ; done
+```
+
 ### Generate embeddings for top collections and questions
 
 Set your DHInfra API key as an environment variable:
