@@ -41,7 +41,7 @@ if not questions:
     sys.exit(1)
 
 print(
-    f"Questions loaded with shape"
+    f"Questions loaded with shape "
     f"({len(questions)}, {len(questions[0]['embedding'])})"
 )
 
