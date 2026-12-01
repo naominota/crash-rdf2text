@@ -1,6 +1,6 @@
 # CRASH rdf2text
 
-Scripts for transforming RDF triples into continuous text for the CRASH hackathon.
+Scripts for transforming RDF triples into continuous text for the CRASH hackathon 2026.
 
 ## How to run?
 
