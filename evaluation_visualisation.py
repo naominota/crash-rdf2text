@@ -186,11 +186,11 @@ for collection, stats in collection_stats.items():
     print(f"  Support:   {support}\n")
 
 
+
 # Visualise good and bad matches per question
 
-OEAW_BLUE = "#0047BB"
+OEAW_GREEN = "#4A8B55"
 DARK_GREY = "#333333"
-MID_GREY = "#999999"
 GRID_GREY = "#E5E5E5"
 BAD_RED = "#C94C4C"
 
@@ -207,8 +207,9 @@ for i, result in enumerate(results):
     bad = len(retrieved - expected)
     total = good + bad
 
-    good_ratio = good / total if total else 0
-    bad_ratio = bad / total if total else 0
+    # Convert ratios to percentages
+    good_ratio = (good / total * 100) if total else 0
+    bad_ratio = (bad / total * 100) if total else 0
 
     question_labels.append(
         questions[i]["question"]
@@ -227,7 +228,7 @@ y = np.arange(len(question_labels))
 ax.barh(
     y,
     good_ratios,
-    color=OEAW_BLUE,
+    color=OEAW_GREEN,
     label="Good matches"
 )
 
@@ -242,13 +243,20 @@ ax.barh(
 ax.set_yticks(y)
 ax.set_yticklabels(question_labels)
 
-ax.set_xlim(0, 1)
-ax.set_xlabel("Ratio of retrieved collections")
+ax.set_xlim(0, 100)
+ax.set_xlabel("Percentage of retrieved collections (%)")
 ax.set_ylabel("Questions")
 ax.set_title("Good and Bad Matches per Question")
 
-ax.set_xticks(np.arange(0, 1.1, 0.1))
-ax.grid(axis="x", linestyle="--", color=GRID_GREY)
+ax.set_xticks(np.arange(0, 101, 10))
+ax.set_xticklabels([f"{i}" for i in range(0, 101, 10)])
+
+ax.grid(
+    axis="x",
+    linestyle="--",
+    color=GRID_GREY
+)
+
 ax.set_axisbelow(True)
 
 ax.spines["top"].set_visible(False)
