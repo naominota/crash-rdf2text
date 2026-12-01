@@ -1,6 +1,9 @@
+/*.npy
+/*.png
 /vendor
 /composer.lock
 /*.nt
 /*.ttl
 /*.txt
 /.python-version
+/*.json
