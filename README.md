@@ -48,7 +48,7 @@ Scripts for transforming RDF triples into continuous text for the CRASH hackatho
   uv run rdf2text.py etmira.nt etmira.txt etmira.json
   ```
 
-### Generate embeddings
+### Generate embeddings for top collections and questions
 
 Set your DHInfra API key as an environment variable:
 
@@ -56,10 +56,11 @@ Set your DHInfra API key as an environment variable:
 export DHINFRA_API_KEY="your-api-key"
 ```
 
-Run the embedding script using Python:
-
 ```bash
-uv run python embeddings.py
+for i in `ls -1S data/arche* | tac` ; do echo "### $i"; ./rdf2text.php $i txt_topcol_v3; done
+php -f getEmbeddings.php 'txt_topcol_v3/*' qwen3-embedding-8b
+python3 combineEmbeddingsMateusz.py emb_txt_topcol_v3_qwen3-embedding-8b.json
+php -f processQuestions.php questions.csv qwen3-embedding-8b
 ```
 
 ### Evaluation and visualisation
