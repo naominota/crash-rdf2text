@@ -75,24 +75,23 @@ php -f processQuestions.php questions.csv qwen3-embedding-8b
 
 ### Evaluation and visualisation
 
-The repository also includes a script for evaluating cosine similarity between questions and RDF collections.
+The evaluation scripts compare retrieved RDF collections with the expected collections for each question.
 
-The script expects the following input files in the repository root:
+Required input files:
+- `<prefix>_embeddings.npy` – collection embedding vectors.
+- `<prefix>_sources.json` – corresponding collection names.
+- `questions.json` – questions, embeddings and expected collection IDs (`ids`).
 
-- `embeddings_v2.npy` – collection embedding vectors.
-- `embeddings_v2.json` – corresponding collection names.
-- `questions.json` – evaluation questions embedding vectors.
-
-Run only the evaluation:
-
-```bash
-uv run python evaluation.py
-```
-
-Run the evaluation and visualisation script:
+Run the evaluation:
 
 ```bash
-uv run python evaluation_visualisation.py
+uv run python evaluation.py <prefix> questions.json
 ```
 
-The latter script generates individual charts for each question and an overall chart showing mean cosine similarity and standard deviation per collection. The charts are saved as PNG files in the working directory.
+Run the evaluation with visualisation:
+
+```bash
+uv run python evaluation_visualisation.py <prefix> questions.json
+```
+
+The visualisation script calculates precision, recall and F1 scores for each collection and generates `collection_performance.png`, showing performance across collections.
