@@ -2,210 +2,274 @@
 # Import packages
 import numpy as np
 import json
+import sys
 import matplotlib.pyplot as plt
 from collections import defaultdict
 
-# Configuration
-N_CLOSEST = 10
 
-# ÖAW colours
-OEAW_BLUE = "#0047BB"
-DARK_GREY = "#333333"
-GRID_GREY = "#E5E5E5"
+# Check arguments
+if len(sys.argv) != 3:
+    print(
+        "Usage: uv run python evaluation_visualisation.py "
+        "<embedding_prefix> <questions_file>"
+    )
+    sys.exit(1)
 
-# Load embeddings
-embeddings = np.load("embeddings_v2.npy").astype(np.float32)
+
+# Load embedding vectors
+embeddings = np.load(
+    f"{sys.argv[1]}_embeddings.npy"
+).astype(np.float32)
+
+print(f"Embeddings loaded with shape {embeddings.shape}")
+
 
 # Load collection names
-with open("embeddings_v2.json", encoding="utf-8") as file:
+with open(
+    f"{sys.argv[1]}_sources.json",
+    encoding="utf-8"
+) as file:
     collections = json.load(file)
 
-# Load questions
-with open("questions.json", encoding="utf-8") as file:
+
+# Load questions and their embeddings
+with open(sys.argv[2], encoding="utf-8") as file:
     questions = json.load(file)
 
-# Store scores for statistics
-collection_scores = defaultdict(list)
+if not questions:
+    print("No questions found.")
+    sys.exit(1)
 
-# Create individual question charts
-for q_idx, q in enumerate(questions):
+print(
+    f"Questions loaded with shape"
+    f"({len(questions)}, {len(questions[0]['embedding'])})"
+)
+
+
+# Store results for the collection-level evaluation
+results = []
+
+
+# Evaluate each question
+for q in questions:
 
     question_embedding = np.array(
-        q["embedding"], dtype=np.float32
-    )
+        q["embedding"]
+    ).astype(np.float32)
 
-    question_embedding /= np.linalg.norm(question_embedding)
-
-    # Calculate cosine similarities
+    # Calculate cosine similarity scores
     scores = embeddings @ question_embedding
 
-    # Get top N closest collections
-    nearest_indices = np.argsort(-scores)[:N_CLOSEST]
+    # Sort collections by similarity score, highest first
+    nearest_indices = np.argsort(-scores)
 
-    # Aggregate scores by collection
-    question_collection_scores = defaultdict(list)
+    matchedTopCols = set()
+    matchedPredicates = set()
 
-    for idx in nearest_indices:
-        collection = collections[idx]
-        score = scores[idx]
+    # Find the top collections
+    for i in range(embeddings.shape[0]):
 
-        question_collection_scores[collection].append(score)
+        source, predicate = collections[
+            nearest_indices[i]
+        ].split("__", 1)
 
-        # Store for overall statistics
-        collection_scores[collection].append(score)
+        predicate, _ = predicate.split("_", 1)
 
-    # Calculate mean and standard deviation per collection
-    names = []
-    means = []
-    std_devs = []
+        matchedTopCols.add(source)
+        matchedPredicates.add(predicate)
 
-    for collection, collection_values in question_collection_scores.items():
+        # Stop once we have found as many unique collections
+        # as there are expected collections
+        if len(matchedTopCols) == len(q["ids"]):
+            break
 
-        names.append(collection)
-        means.append(np.mean(collection_values))
-        std_devs.append(np.std(collection_values))
+    expected = set(q["ids"])
 
-    # Sort by mean similarity
-    order = np.argsort(means)[::-1]
+    # Store results for calculating collection-level metrics
+    results.append({
+        "expected": expected,
+        "matched": matchedTopCols
+    })
 
-    names = np.array(names)[order]
-    means = np.array(means)[order]
-    std_devs = np.array(std_devs)[order]
+    # Print evaluation results for this question
+    print(f"### {q['question']}\n")
 
-    # Create individual question chart
-    fig, ax = plt.subplots(figsize=(14, 7))
-
-    x = np.arange(len(names))
-
-    bars = ax.bar(
-        x,
-        means,
-        color=OEAW_BLUE,
-        edgecolor=DARK_GREY,
-        linewidth=0.5,
-        yerr=std_devs,
-        capsize=4,
-        error_kw={
-            "ecolor": DARK_GREY,
-            "elinewidth": 1.2
-        }
+    print(
+        f"Best matching top collections:\n"
+        f"{matchedTopCols}\n"
     )
 
-    # Add mean values above standard deviation bars
-    for bar, mean, std in zip(bars, means, std_devs):
-        ax.text(
-            bar.get_x() + bar.get_width() / 2,
-            mean + std + 0.015,
-            f"{mean:.2f}",
-            ha="center",
-            va="bottom",
-            fontsize=9
-        )
-
-    ax.set_title(
-        f"Mean Cosine Similarity – Question {q_idx + 1}\n"
-        f"{q['question']}",
-        fontsize=14,
-        pad=20
+    print(
+        f"Expected top collections:\n"
+        f"{expected}\n"
     )
 
-    ax.set_xlabel("Collections", fontsize=12)
-    ax.set_ylabel("Mean Cosine Similarity", fontsize=12)
-
-    ax.set_xticks(x)
-    ax.set_xticklabels(names, rotation=45, ha="right")
-
-    ax.set_ylim(
-        min(0, np.min(means - std_devs) - 0.05),
-        min(1.0, np.max(means + std_devs) + 0.10)
+    print(
+        f"Match quality: "
+        f"{len(matchedTopCols & expected)}/{len(expected)}"
     )
 
-    ax.grid(
-        axis="y",
-        linestyle="--",
-        color=GRID_GREY,
-        alpha=0.8
+    print(
+        f"Matches in predicates:\n"
+        f"{matchedPredicates}\n"
     )
 
-    ax.set_axisbelow(True)
-
-    ax.spines["top"].set_visible(False)
-    ax.spines["right"].set_visible(False)
-
-    plt.tight_layout()
-
-    plt.savefig(
-        f"question_{q_idx + 1}_similarity.png",
-        dpi=300,
-        bbox_inches="tight",
-        facecolor="white"
-    )
-
-    plt.close()
 
 
-# Mean and standard deviation per collection 
-names = []
-means = []
-std_devs = []
-
-for collection, scores in collection_scores.items():
-
-    names.append(collection)
-    means.append(np.mean(scores))
-    std_devs.append(np.std(scores))
-
-# Sort by mean similarity
-order = np.argsort(means)[::-1]
-
-names = np.array(names)[order]
-means = np.array(means)[order]
-std_devs = np.array(std_devs)[order]
-
-# Create overall chart
-fig, ax = plt.subplots(figsize=(16, 8))
-
-x = np.arange(len(names))
-
-bars = ax.bar(
-    x,
-    means,
-    color=OEAW_BLUE,
-    edgecolor=DARK_GREY,
-    linewidth=0.5,
-    yerr=std_devs,
-    capsize=4,
-    error_kw={
-        "ecolor": DARK_GREY,
-        "elinewidth": 1.2
+# Calculate precision, recall and F1 score for each collection
+collection_stats = defaultdict(
+    lambda: {
+        "tp": 0, # true positives
+        "fp": 0, # false positives
+        "fn": 0 # false negatives
     }
 )
 
-# Add mean values above standard deviation bars
-for bar, mean, std in zip(bars, means, std_devs):
-    ax.text(
-        bar.get_x() + bar.get_width() / 2,
-        mean + std + 0.015,
-        f"{mean:.2f}",
-        ha="center",
-        va="bottom",
-        fontsize=9
+
+for result in results:
+
+    expected = result["expected"]
+    retrieved = result["matched"]
+
+    # Consider all collections that were either expected or retrieved
+    for collection in expected | retrieved:
+
+        if collection in expected and collection in retrieved:
+            collection_stats[collection]["tp"] += 1
+
+        elif collection in retrieved:
+            collection_stats[collection]["fp"] += 1
+
+        else:
+            collection_stats[collection]["fn"] += 1
+
+
+# Calculate metrics
+collection_names = []
+f1_scores = []
+supports = []
+
+print("\n### Collection-level performance\n")
+
+for collection, stats in collection_stats.items():
+
+    tp = stats["tp"]
+    fp = stats["fp"]
+    fn = stats["fn"]
+
+    precision = (
+        tp / (tp + fp)
+        if tp + fp > 0 else 0
     )
 
-ax.set_title(
-    "Mean Cosine Similarity per Collection",
-    fontsize=16,
-    pad=20
+    recall = (
+        tp / (tp + fn)
+        if tp + fn > 0 else 0
+    )
+
+    f1 = (
+        2 * precision * recall / (precision + recall)
+        if precision + recall > 0 else 0
+    )
+
+    collection_names.append(collection)
+    f1_scores.append(f1)
+
+    # Number of questions in which this collection was expected
+    support = tp + fn
+    supports.append(support)
+
+    print(f"Collection: {collection}")
+    print(f"  Precision: {precision:.3f}")
+    print(f"  Recall:    {recall:.3f}")
+    print(f"  F1 score:  {f1:.3f}")
+    print(f"  Support:   {support}\n")
+
+# Visualise collection-level performance
+
+# ÖAW colour palette
+OEAW_BLUE = "#0047BB"
+DARK_GREY = "#333333"
+MID_GREY = "#999999"
+GRID_GREY = "#E5E5E5"
+
+
+# Sort collections by F1 score
+sorted_indices = np.argsort(f1_scores)
+
+collection_names = [
+    collection_names[i] for i in sorted_indices
+]
+
+f1_scores = [
+    f1_scores[i] for i in sorted_indices
+]
+
+supports = [
+    supports[i] for i in sorted_indices
+]
+
+
+# Create horizontal bar chart
+fig, ax = plt.subplots(
+    figsize=(12, max(6, len(collection_names) * 0.4))
 )
 
-ax.set_xlabel("Collections", fontsize=12)
-ax.set_ylabel("Mean Cosine Similarity", fontsize=12)
+y = np.arange(len(collection_names))
 
-ax.set_xticks(x)
-ax.set_xticklabels(names, rotation=45, ha="right")
+bars = ax.barh(
+    y,
+    f1_scores,
+    color=OEAW_BLUE,
+    edgecolor=DARK_GREY,
+    linewidth=0.5
+)
+
+
+# Collection names on the y-axis
+ax.set_yticks(y)
+ax.set_yticklabels(collection_names)
+
+
+# Add F1 score and support labels
+for bar, f1, support in zip(
+    bars,
+    f1_scores,
+    supports
+):
+
+    ax.text(
+        min(f1 + 0.015, 1.02),
+        bar.get_y() + bar.get_height() / 2,
+        f"{f1:.2f} (n={support})",
+        va="center",
+        fontsize=9,
+        color=DARK_GREY
+    )
+
+
+# Chart formatting
+ax.set_xlim(0, 1.18)
+
+ax.set_xlabel(
+    "F1 score",
+    color=DARK_GREY
+)
+
+ax.set_ylabel(
+    "Collections",
+    color=DARK_GREY
+)
+
+ax.set_title(
+    "Retrieval Performance per Collection",
+    color=DARK_GREY,
+    fontsize=15,
+    pad=15
+)
 
 ax.grid(
-    axis="y",
+    axis="x",
     linestyle="--",
     color=GRID_GREY,
     alpha=0.8
@@ -215,22 +279,27 @@ ax.set_axisbelow(True)
 
 ax.spines["top"].set_visible(False)
 ax.spines["right"].set_visible(False)
+ax.spines["left"].set_color(MID_GREY)
+ax.spines["bottom"].set_color(MID_GREY)
 
-lower = min(0, np.min(means - std_devs) - 0.05)
-upper = min(1.0, np.max(means + std_devs) + 0.10)
-
-ax.set_ylim(lower, upper)
+ax.tick_params(
+    colors=DARK_GREY
+)
 
 plt.tight_layout()
 
+
+# Save chart
 plt.savefig(
-    "collection_similarity_statistics.png",
+    "collection_performance.png",
     dpi=300,
     bbox_inches="tight",
     facecolor="white"
 )
 
-plt.show()
 plt.close()
 
-print("Woohoo all visualisations are there!")
+print(
+    "\nCollection performance chart saved as "
+    "'collection_performance.png'"
+)
